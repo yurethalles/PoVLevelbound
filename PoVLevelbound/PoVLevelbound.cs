@@ -12,9 +12,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-[assembly: AssemblyVersion("1.1.3.0")]
-[assembly: AssemblyFileVersion("1.1.3.0")]
-[assembly: AssemblyInformationalVersion("1.1.3")]
+[assembly: AssemblyVersion("1.1.4.0")]
+[assembly: AssemblyFileVersion("1.1.4.0")]
+[assembly: AssemblyInformationalVersion("1.1.4")]
 
 namespace PoVLevelbound
 {
@@ -24,7 +24,7 @@ namespace PoVLevelbound
     {
         public const string Guid = "Dorn.PoVLevelbound",
             Name = "PoV Levelbound",
-            Version = "1.1.3";
+            Version = "1.1.4";
         internal const string BlockedRpc = "PoVLevelbound_Blocked";
         const string SyncedBiomesKey = "biomas.yml";
         const string SyncedMaterialsKey = "materiais.yml";
@@ -761,7 +761,7 @@ namespace PoVLevelbound
         {
             blockHallsEquipmentDrops = Bind("Halls", "BlockEquipmentDrops", true, "Blocks newly generated weapons and equipment in PoV Halls. Does not modify existing chests or collected items. Keeps PoV jewels, gems, materials and other non-equipment drops.");
             hallsEquipmentDropExceptions = Bind("Halls", "EquipmentDropExceptions",
-                "PT_RuneOfResurrection,PT_IronChisel,PT_BlackMetalChisel,PT_FlametalChisel,PT_MagicChisel,PT_BombCleave,PT_BombEmber,PT_BombRime,PT_BombSpikes,PT_BombTar,PT_BombWeight,PT_EssenceRime,PT_EssenceTar,PT_SiegeHammer,pov_companion_whistle",
+                "PT_RuneOfResurrection,PT_IronChisel,PT_BlackMetalChisel,PT_FlametalChisel,PT_MagicChisel,PT_BombCleave,PT_BombEmber,PT_BombRime,PT_BombSpikes,PT_BombTar,PT_BombWeight,PT_EssenceRime,PT_EssenceTar,PT_SiegeHammer,pov_companion_whistle,pov_staff_link_wood,pov_staff_link_runic",
                 "Comma-separated exact prefab names allowed to drop in Halls even if classified as equipment. Server-synchronized; changes apply to newly generated rewards. Use an empty value for no exceptions.");
             hallsEquipmentDropExceptions.SettingChanged += (sender, args) => RefreshHallsEquipmentExceptions();
             RefreshHallsEquipmentExceptions();

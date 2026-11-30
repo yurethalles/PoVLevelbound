@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+
+- Added the Staff of Bonds and Runic Staff of Bonds to the default Halls equipment-drop exceptions.
+
 ## 1.1.3
 
 - Added a server-synchronized list of exact prefab exceptions for the Halls equipment filter, including chisels, bombs, the Resurrection Rune, companion horn, siege hammer and bottled essences by default.
