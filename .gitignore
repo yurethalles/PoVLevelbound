@@ -6,6 +6,8 @@
 **/obj/
 /outputs/*.raw.dll
 /outputs/*.pdb
+/outputs/
+/work-power-altar-build/
 
 # Pacotes de distribuição publicados fora do repositório.
 /release/
