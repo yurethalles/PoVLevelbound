@@ -12,9 +12,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-[assembly: AssemblyVersion("1.0.7.0")]
-[assembly: AssemblyFileVersion("1.0.7.0")]
-[assembly: AssemblyInformationalVersion("1.0.7")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
+[assembly: AssemblyInformationalVersion("1.1.2")]
 
 namespace PoVLevelbound
 {
@@ -24,7 +24,7 @@ namespace PoVLevelbound
     {
         public const string Guid = "Dorn.PoVLevelbound",
             Name = "PoV Levelbound",
-            Version = "1.0.7";
+            Version = "1.1.2";
         internal const string BlockedRpc = "PoVLevelbound_Blocked";
         const string SyncedBiomesKey = "biomas.yml";
         const string SyncedMaterialsKey = "materiais.yml";
@@ -109,7 +109,14 @@ namespace PoVLevelbound
         FileSystemWatcher watcher,
             configWatcher;
         Coroutine debounceCoroutine;
-        DateTime lastConfigReload = DateTime.MinValue;
+        Coroutine configReloadCoroutine;
+        ConfigEntry<bool> hallvardEnabled;
+        ConfigEntry<bool> blockHallsEquipmentDrops;
+        internal bool BlockHallsEquipmentDrops { get { return blockHallsEquipmentDrops != null && blockHallsEquipmentDrops.Value; } }
+        ConfigEntry<bool> showLevels;
+        ConfigEntry<float> levelOffsetX, levelOffsetY, levelFontSize;
+        GameObject levelCardCanvas;
+        readonly Dictionary<string, ConfigEntry<int>> hallvardSettings = new Dictionary<string, ConfigEntry<int>>();
         MethodInfo povProgressPeek;
         FieldInfo povProgressLevel;
         bool defaultsGenerated;
@@ -163,6 +170,9 @@ namespace PoVLevelbound
             new Harmony(Guid).PatchAll();
             StartCoroutine(InstallPathOfValheimanTooltipPatch());
             StartCoroutine(InstallPathOfValheimanTunablesPatch());
+            StartCoroutine(InstallHallvardPatch());
+            StartCoroutine(HallsEquipmentFilter.Install());
+            StartCoroutine(ShowPoVLevels());
             StartCoroutine(InstallPowerAltarProtection());
             StartCoroutine(InstallPathOfValheimanReleaseCommands());
             StartCoroutine(InstallPathOfValheimanMenuDiscordPatch());
@@ -597,6 +607,7 @@ namespace PoVLevelbound
 
         void OnDestroy()
         {
+            if (levelCardCanvas != null) Destroy(levelCardCanvas);
             if (watcher != null)
             {
                 watcher.EnableRaisingEvents = false;
@@ -607,6 +618,118 @@ namespace PoVLevelbound
                 configWatcher.EnableRaisingEvents = false;
                 configWatcher.Dispose();
             }
+        }
+
+        IEnumerator ShowPoVLevels()
+        {
+            for (int frame = 0; frame < 300; ++frame)
+            {
+                Type widget = AccessTools.TypeByName("PassiveTree.UI.HudWidget");
+                if (widget != null)
+                {
+                    MethodInfo refresh = AccessTools.Method(widget, "Refresh");
+                    if (refresh != null)
+                    {
+                        new Harmony(Guid + ".LevelDisplay").Patch(refresh, postfix: new HarmonyMethod(AccessTools.Method(typeof(LevelDisplayPatch), "Postfix")));
+                        Logger.LogInfo("Level display connected to PoV HUD.");
+                    }
+                    else Logger.LogWarning("Level display unavailable: PoV HUD refresh not found.");
+                    yield break;
+                }
+                yield return null;
+            }
+            Logger.LogWarning("Level display unavailable: PoV HUD not found.");
+        }
+
+        internal void UpdateLevelDisplay(object widget)
+        {
+            try
+            {
+                Type type = widget.GetType();
+                RectTransform panel = AccessTools.Field(type, "panel").GetValue(widget) as RectTransform;
+                object main = AccessTools.Field(type, "mainDiamond").GetValue(widget);
+                object craft = AccessTools.Field(type, "craftDiamond").GetValue(widget);
+                if (panel == null || main == null || craft == null) return;
+                FieldInfo number = AccessTools.Field(main.GetType(), "number");
+                FieldInfo level = AccessTools.Field(main.GetType(), "lastLevel");
+                TMPro.TextMeshProUGUI source = number.GetValue(main) as TMPro.TextMeshProUGUI;
+                if (source == null || source.font == null || level == null) return;
+                TMPro.TextMeshProUGUI label = levelCardCanvas == null ? null : levelCardCanvas.GetComponent<TMPro.TextMeshProUGUI>();
+                if (label == null || label.transform.parent != panel)
+                {
+                    if (levelCardCanvas != null) Destroy(levelCardCanvas);
+                    levelCardCanvas = Instantiate(source.gameObject, panel, false);
+                    levelCardCanvas.name = "LevelboundLevels";
+                    label = levelCardCanvas.GetComponent<TMPro.TextMeshProUGUI>();
+                    label.raycastTarget = false;
+                    label.alignment = TMPro.TextAlignmentOptions.Center;
+                    label.color = new Color(1f, 0.87f, 0.62f);
+                    label.overflowMode = TMPro.TextOverflowModes.Overflow;
+                    ((RectTransform)label.transform).sizeDelta = new Vector2(180f, 44f);
+                }
+                int combat = (int)level.GetValue(main);
+                int crafting = (int)level.GetValue(craft);
+                string text = "Nível: " + combat + "\nNível de ofício: " + crafting;
+                if (label.text != text) label.text = text;
+                levelCardCanvas.SetActive(showLevels.Value && combat >= 0 && crafting >= 0);
+                label.fontSize = levelFontSize.Value;
+                RectTransform rect = (RectTransform)label.transform;
+                bool above = panel.position.y < Screen.height * 0.5f;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, above ? 1f : 0f);
+                rect.pivot = new Vector2(0.5f, above ? 0f : 1f);
+                rect.anchoredPosition = new Vector2(levelOffsetX.Value, (above ? 6f : -6f) + levelOffsetY.Value);
+            }
+            catch (Exception e)
+            {
+                Logger.LogWarning("Level display update failed: " + e.Message);
+            }
+        }
+        void BindHallvard(string key, string section, string name, int value, int maximum)
+        {
+            var entry = Config.Bind(section, name, value, new ConfigDescription(
+                key == "count" ? "Offers generated for the next stock." :
+                key == "days" ? "In-game days per restock period; changing this may renew the current stock." : "Room price in coins.",
+                new AcceptableValueRange<int>(1, maximum)));
+            Sync.AddConfigEntry(entry);
+            hallvardSettings["hmap.merchant." + key] = entry;
+        }
+
+        internal bool TryHallvardValue(string key, out float value)
+        {
+            ConfigEntry<int> entry;
+            if (hallvardEnabled.Value && key != null && hallvardSettings.TryGetValue(key, out entry))
+            {
+                value = entry.Value;
+                return true;
+            }
+            value = 0;
+            return false;
+        }
+
+        IEnumerator InstallHallvardPatch()
+        {
+            for (int frame = 0; frame < 300; ++frame)
+            {
+                Type type = AccessTools.TypeByName("PassiveTree.Encounters.HallMaps.HallMapKnobs");
+                if (type != null)
+                {
+                    MethodInfo method = AccessTools.Method(type, "K", new[] { typeof(string) });
+                    if (method == null || !method.IsStatic || method.ReturnType != typeof(float))
+                    {
+                        Logger.LogError("Hallvard settings unavailable: incompatible PoV method.");
+                        yield break;
+                    }
+                    try
+                    {
+                        new Harmony(Guid + ".Hallvard").Patch(method, prefix: new HarmonyMethod(AccessTools.Method(typeof(HallvardPatch), "Prefix")));
+                        Logger.LogInfo("Hallvard settings enabled.");
+                    }
+                    catch (Exception e) { Logger.LogError("Hallvard settings unavailable: " + e.Message); }
+                    yield break;
+                }
+                yield return null;
+            }
+            Logger.LogError("Hallvard settings unavailable: PoV type not found.");
         }
 
         internal void Warn(string message)
@@ -623,6 +746,22 @@ namespace PoVLevelbound
 
         void BindAll()
         {
+            blockHallsEquipmentDrops = Bind("Halls", "BlockEquipmentDrops", true, "Blocks newly generated weapons and equipment in PoV Halls. Does not modify existing chests or collected items. Keeps PoV jewels, gems, materials and other non-equipment drops.");
+            showLevels = Config.Bind("Level Display", "ShowLevels", true, "Show levels alongside the PoV panel.");
+            levelOffsetX = Config.Bind("Level Display", "OffsetX", 0f, "Horizontal offset from the PoV panel.");
+            levelOffsetY = Config.Bind("Level Display", "OffsetY", 0f, "Vertical offset from the PoV panel.");
+            levelFontSize = Config.Bind("Level Display", "FontSize", 14f, new ConfigDescription("Level text size.", new AcceptableValueRange<float>(8f, 24f)));
+            hallvardEnabled = Bind("Hallvard Prices", "EnableOverrides", true, "Overrides Hallvard prices, stock size and restock interval.");
+            BindHallvard("price.meadows", "Hallvard Prices", "MeadowsPrice", 40, 1000000);
+            BindHallvard("price.forest", "Hallvard Prices", "BlackForestPrice", 70, 1000000);
+            BindHallvard("price.swamp", "Hallvard Prices", "SwampPrice", 110, 1000000);
+            BindHallvard("price.mountain", "Hallvard Prices", "MountainsPrice", 160, 1000000);
+            BindHallvard("price.plains", "Hallvard Prices", "PlainsPrice", 220, 1000000);
+            BindHallvard("price.mist", "Hallvard Prices", "MistlandsPrice", 300, 1000000);
+            BindHallvard("price.ash", "Hallvard Prices", "AshlandsPrice", 400, 1000000);
+            BindHallvard("price.north", "Hallvard Prices", "DeepNorthPrice", 400, 1000000);
+            BindHallvard("count", "Hallvard Stock", "StockCount", 8, 100);
+            BindHallvard("days", "Hallvard Stock", "RestockDays", 3, 365);
             locked = Bind(
                 "General",
                 "LockConfiguration",
@@ -1047,9 +1186,15 @@ namespace PoVLevelbound
         {
             if (!Sync.IsSourceOfTruth)
                 return;
-            if ((DateTime.UtcNow - lastConfigReload).TotalMilliseconds < 750)
-                return;
-            lastConfigReload = DateTime.UtcNow;
+            if (configReloadCoroutine != null)
+                StopCoroutine(configReloadCoroutine);
+            configReloadCoroutine = StartCoroutine(ReloadConfigAfterDelay());
+        }
+
+        IEnumerator ReloadConfigAfterDelay()
+        {
+            yield return new WaitForSecondsRealtime(0.75f);
+            configReloadCoroutine = null;
             try
             {
                 Config.Reload();
@@ -2383,6 +2528,25 @@ namespace PoVLevelbound
 
     // Installed by reflection because Path of Valheiman is intentionally not a
     // compile-time reference of Levelbound. See InstallPathOfValheimanTunablesPatch.
+    class LevelDisplayPatch
+    {
+        static void Postfix(object __instance)
+        {
+            if (Plugin.Instance != null) Plugin.Instance.UpdateLevelDisplay(__instance);
+        }
+    }
+
+    class HallvardPatch
+    {
+        static bool Prefix(string __0, ref float __result)
+        {
+            float value;
+            if (Plugin.Instance == null || !Plugin.Instance.TryHallvardValue(__0, out value)) return true;
+            __result = value;
+            return false;
+        }
+    }
+
     class PathOfValheimanTunablesPatch
     {
         static void Postfix(string __0, ref float __result)

@@ -6,7 +6,7 @@ PoV Levelbound is a Valheim progression mod that ties access to game content to 
 
 - Valheim
 - BepInExPack Valheim 5.4.2360 or newer
-- Path of Valheiman 6.0.9 or newer, installed on both the server and every client
+- Path of Valheiman 6.0.16 or newer, installed on both the server and every client
 
 Clients and server must use the same Path of Valheiman version.
 
@@ -55,11 +55,17 @@ Path of Valheiman is required. PoV Levelbound will not run without it.
 
 ## Configuration
 
+`[Halls] BlockEquipmentDrops` defaults to `true`, filtering newly generated weapons and equipment from PoV Halls and Hall Maps rewards. PoV jewels and skill gems, materials, coins, and other non-equipment loot are retained. Existing chest inventories and collected items are not changed. Install the same Levelbound version on the server and every client; test the integration after PoV updates.
+
 `Dorn.PoVLevelbound.cfg` controls the required level for each biome. Pickup, crafting, upgrading, equipping, consuming, placement, repair, removal, resources, and altars each have their own restriction switch.
 
 The server can also configure the blocked-action message and the minimum interval between messages. The placeholders `{required}` and `{current}` insert the required and current player levels. The older `{nivel}` and `{atual}` placeholders are also supported.
 
 ### Path of Valheiman options
+
+The `Level Display` settings show combat and crafting levels beside the Path of Valheiman panel. Visibility, offsets, and font size are local to each player.
+
+Hallvard prices, stock count, and restock days are configured in the `Hallvard Prices` and `Hallvard Stock` sections. These settings are synchronized from the server. Stock count applies when a new stock is generated; changing restock days can change the current stock period. The Deep North default price is 400 coins. Disable `EnableOverrides` to use PoV defaults.
 
 The synchronized encounter switches control new Ragn stalls, Haldor's Path of Valheiman finds, the Wanderer, Sigrid, and Altars of Power. Disabling Ragn does not remove stalls that already exist. Setting `EnablePowerAltars = false` prevents new Altars of Power and blocks offerings at existing altars. It does not remove altars or reset previously accumulated monster power; the existing reset interaction remains available.
 

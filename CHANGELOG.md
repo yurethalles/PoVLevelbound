@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.2
+
+- Added the synchronized `BlockEquipmentDrops` option for newly generated Halls and Hall Maps rewards; it is enabled by default.
+- Preserved PoV jewels and skill gems, existing chest contents, and already collected items.
+
+## 1.1.1
+
+- Added a configurable display of combat and crafting levels above the Path of Valheiman panel.
+
+## 1.1.0
+
+- Added synchronized Hallvard room prices for eight biomes, stock count, and restock interval.
+- Improved configuration reload debounce for file edits.
+
 ## 1.0.7 — November 13, 2026
 
 - Updated the default biome levels for Ocean to 77, AshLands to 160, and Deep North to 190. Existing configurations keep their saved values.

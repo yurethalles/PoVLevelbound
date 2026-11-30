@@ -1,10 +1,10 @@
 {
     "name": "PoVLevelbound",
-    "version_number": "1.0.7",
+    "version_number": "1.1.2",
     "website_url": "",
     "description": "Links items, equipment, building pieces, world resources, and boss altars to the player's Path of Valheiman level.",
     "dependencies": [
     "denikson-BepInExPack_Valheim-5.4.2360",
-    "treextr-PathOfValheiman-6.0.9"
+    "treextr-PathOfValheiman-6.0.16"
     ]
 }

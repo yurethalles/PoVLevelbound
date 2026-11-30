@@ -17,6 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="PoVLevelbound.cs" />
+    <Compile Include="HallsEquipmentFilter.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="0Harmony">
