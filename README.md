@@ -57,6 +57,8 @@ Path of Valheiman is required. PoV Levelbound will not run without it.
 
 `[Halls] BlockEquipmentDrops` defaults to `true`, filtering newly generated weapons and equipment from PoV Halls and Hall Maps rewards. PoV jewels and skill gems, materials, coins, and other non-equipment loot are retained. Existing chest inventories and collected items are not changed. Install the same Levelbound version on the server and every client; test the integration after PoV updates.
 
+`[Halls] EquipmentDropExceptions` is a server-synchronized, comma-separated list of exact prefab names that bypass the equipment filter. The default includes the Resurrection Rune, rune chisels, PoV bombs, bottled essences, siege hammer and companion horn. Names are case-insensitive; an empty value disables all prefab exceptions. Changes affect newly generated rewards, not existing items.
+
 `Dorn.PoVLevelbound.cfg` controls the required level for each biome. Pickup, crafting, upgrading, equipping, consuming, placement, repair, removal, resources, and altars each have their own restriction switch.
 
 The server can also configure the blocked-action message and the minimum interval between messages. The placeholders `{required}` and `{current}` insert the required and current player levels. The older `{nivel}` and `{atual}` placeholders are also supported.

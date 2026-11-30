@@ -97,9 +97,12 @@ namespace PoVLevelbound
             return count;
         }
 
-        static bool IsEquipment(ItemDrop.ItemData item)
+        static bool IsEquipment(ItemDrop.ItemData item, string prefabName = null)
         {
             if (item == null || item.m_shared == null || !EquipmentTypes.Contains(item.m_shared.m_itemType.ToString())) return false;
+            if (string.IsNullOrEmpty(prefabName) && item.m_dropPrefab != null)
+                prefabName = item.m_dropPrefab.name;
+            if (Plugin.Instance != null && Plugin.Instance.IsHallsEquipmentException(prefabName)) return false;
             try
             {
                 if ((bool)isGem.Invoke(null, new object[] { item }) || (bool)isJewel.Invoke(null, new object[] { item })) return false;
@@ -114,7 +117,7 @@ namespace PoVLevelbound
 
         static void FilterResult(ref List<ItemDrop.ItemData> __result)
         {
-            if (Enabled && __result != null) __result.RemoveAll(IsEquipment);
+            if (Enabled && __result != null) __result.RemoveAll(item => IsEquipment(item));
         }
 
         static void BeforeExtra(List<ItemDrop.ItemData> __1, out int __state)
@@ -132,7 +135,7 @@ namespace PoVLevelbound
         static void DropItemsPrefix(List<KeyValuePair<GameObject, int>> __0, Vector3 __1)
         {
             if (!Enabled || __0 == null || !InsideHalls(__1)) return;
-            __0.RemoveAll(pair => pair.Key != null && IsEquipment(pair.Key.GetComponent<ItemDrop>()?.m_itemData));
+            __0.RemoveAll(pair => pair.Key != null && IsEquipment(pair.Key.GetComponent<ItemDrop>()?.m_itemData, pair.Key.name));
         }
 
         static bool InsideHalls(Vector3 position)

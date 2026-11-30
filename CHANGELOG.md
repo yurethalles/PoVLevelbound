@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+
+- Added a server-synchronized list of exact prefab exceptions for the Halls equipment filter, including chisels, bombs, the Resurrection Rune, companion horn, siege hammer and bottled essences by default.
+
 ## 1.1.2
 
 - Added the synchronized `BlockEquipmentDrops` option for newly generated Halls and Hall Maps rewards; it is enabled by default.

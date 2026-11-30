@@ -12,9 +12,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-[assembly: AssemblyVersion("1.1.2.0")]
-[assembly: AssemblyFileVersion("1.1.2.0")]
-[assembly: AssemblyInformationalVersion("1.1.2")]
+[assembly: AssemblyVersion("1.1.3.0")]
+[assembly: AssemblyFileVersion("1.1.3.0")]
+[assembly: AssemblyInformationalVersion("1.1.3")]
 
 namespace PoVLevelbound
 {
@@ -24,7 +24,7 @@ namespace PoVLevelbound
     {
         public const string Guid = "Dorn.PoVLevelbound",
             Name = "PoV Levelbound",
-            Version = "1.1.2";
+            Version = "1.1.3";
         internal const string BlockedRpc = "PoVLevelbound_Blocked";
         const string SyncedBiomesKey = "biomas.yml";
         const string SyncedMaterialsKey = "materiais.yml";
@@ -112,7 +112,20 @@ namespace PoVLevelbound
         Coroutine configReloadCoroutine;
         ConfigEntry<bool> hallvardEnabled;
         ConfigEntry<bool> blockHallsEquipmentDrops;
+        ConfigEntry<string> hallsEquipmentDropExceptions;
+        readonly HashSet<string> hallsEquipmentExceptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         internal bool BlockHallsEquipmentDrops { get { return blockHallsEquipmentDrops != null && blockHallsEquipmentDrops.Value; } }
+        internal bool IsHallsEquipmentException(string prefab) { return !string.IsNullOrEmpty(prefab) && hallsEquipmentExceptions.Contains(prefab); }
+
+        void RefreshHallsEquipmentExceptions()
+        {
+            hallsEquipmentExceptions.Clear();
+            foreach (string raw in (hallsEquipmentDropExceptions.Value ?? "").Split(','))
+            {
+                string name = raw.Trim();
+                if (name.Length > 0) hallsEquipmentExceptions.Add(name);
+            }
+        }
         ConfigEntry<bool> showLevels;
         ConfigEntry<float> levelOffsetX, levelOffsetY, levelFontSize;
         GameObject levelCardCanvas;
@@ -747,6 +760,11 @@ namespace PoVLevelbound
         void BindAll()
         {
             blockHallsEquipmentDrops = Bind("Halls", "BlockEquipmentDrops", true, "Blocks newly generated weapons and equipment in PoV Halls. Does not modify existing chests or collected items. Keeps PoV jewels, gems, materials and other non-equipment drops.");
+            hallsEquipmentDropExceptions = Bind("Halls", "EquipmentDropExceptions",
+                "PT_RuneOfResurrection,PT_IronChisel,PT_BlackMetalChisel,PT_FlametalChisel,PT_MagicChisel,PT_BombCleave,PT_BombEmber,PT_BombRime,PT_BombSpikes,PT_BombTar,PT_BombWeight,PT_EssenceRime,PT_EssenceTar,PT_SiegeHammer,pov_companion_whistle",
+                "Comma-separated exact prefab names allowed to drop in Halls even if classified as equipment. Server-synchronized; changes apply to newly generated rewards. Use an empty value for no exceptions.");
+            hallsEquipmentDropExceptions.SettingChanged += (sender, args) => RefreshHallsEquipmentExceptions();
+            RefreshHallsEquipmentExceptions();
             showLevels = Config.Bind("Level Display", "ShowLevels", true, "Show levels alongside the PoV panel.");
             levelOffsetX = Config.Bind("Level Display", "OffsetX", 0f, "Horizontal offset from the PoV panel.");
             levelOffsetY = Config.Bind("Level Display", "OffsetY", 0f, "Vertical offset from the PoV panel.");
