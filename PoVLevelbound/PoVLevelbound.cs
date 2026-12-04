@@ -12,9 +12,9 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-[assembly: AssemblyVersion("1.1.4.0")]
-[assembly: AssemblyFileVersion("1.1.4.0")]
-[assembly: AssemblyInformationalVersion("1.1.4")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyInformationalVersion("1.2.0")]
 
 namespace PoVLevelbound
 {
@@ -24,7 +24,7 @@ namespace PoVLevelbound
     {
         public const string Guid = "Dorn.PoVLevelbound",
             Name = "PoV Levelbound",
-            Version = "1.1.4";
+            Version = "1.2.0";
         internal const string BlockedRpc = "PoVLevelbound_Blocked";
         const string SyncedBiomesKey = "biomas.yml";
         const string SyncedMaterialsKey = "materiais.yml";
@@ -173,6 +173,7 @@ namespace PoVLevelbound
             Instance = this;
             Directory.CreateDirectory(Folder);
             BindAll();
+            PoVBalance.Initialize(this, Bind("PoV Balance", "NodeOverrides", "", "Node overrides: id.Stat=value or id#index=value; separate entries with semicolons. Index starts at zero."), Bind("PoV Balance", "TunableOverrides", "", "PoV tunable overrides: key=value; separate entries with semicolons."), Bind("PoV Balance", "BallistaMaxExtraBolts", -1, "Maximum extra bolts for newly placed ballistas; -1 disables the limit."), Bind("PoV Balance", "StatOverrides", "", "Final player stat rules: Stat<=max; Stat>=min; Stat*multiplier; optional Stat@Subject. Rules run in order."));
             CreateFiles();
             YamlData.ValueChanged += DebouncedLoad;
             if (Sync.IsSourceOfTruth)
@@ -181,6 +182,9 @@ namespace PoVLevelbound
             WatchConfig();
             DebouncedLoad();
             new Harmony(Guid).PatchAll();
+            HallMapExclusions.Initialize(this, Bind("Hallvard Stock", "ExcludedHallMaps", "PT_HallRoom_Armory_Forest, PT_HallRoom_Armory_Swamp, PT_HallRoom_Armory_Mountain, PT_HallRoom_Armory_Plains, PT_HallRoom_Armory_Mist, PT_HallRoom_Armory_Ash, PT_HallRoom_Armory_North", "Excluded Hall map prefabs, comma-separated; * matches any characters. Empty disables exclusions."));
+            StartCoroutine(HallMapExclusions.Install());
+            StartCoroutine(PoVBalance.Install());
             StartCoroutine(InstallPathOfValheimanTooltipPatch());
             StartCoroutine(InstallPathOfValheimanTunablesPatch());
             StartCoroutine(InstallHallvardPatch());

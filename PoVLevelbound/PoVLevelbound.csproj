@@ -18,6 +18,8 @@
   <ItemGroup>
     <Compile Include="PoVLevelbound.cs" />
     <Compile Include="HallsEquipmentFilter.cs" />
+    <Compile Include="PoVBalance.cs" />
+    <Compile Include="HallMapExclusions.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="0Harmony">

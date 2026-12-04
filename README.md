@@ -63,9 +63,22 @@ Path of Valheiman is required. PoV Levelbound will not run without it.
 
 The server can also configure the blocked-action message and the minimum interval between messages. The placeholders `{required}` and `{current}` insert the required and current player levels. The older `{nivel}` and `{atual}` placeholders are also supported.
 
+### PoV Balance
+
+These settings are synchronized from the server. Install the same Levelbound version on the server and all clients. Empty overrides and `BallistaMaxExtraBolts = -1` retain PoV behavior.
+
+- `NodeOverrides`: semicolon-separated entries such as `own12731.DamagePct=0.1; own12390.ModifierTransferPct=0`. Use `id#0=0.1` to select a zero-based modifier index. Values use a decimal point. The last matching entry wins. Removing an override restores its original value.
+- `TunableOverrides`: semicolon-separated PoV keys, for example `ballista.damage=0.8; ballista.magazine=3`. Existing encounter-disabling settings take precedence where they overlap.
+- `BallistaMaxExtraBolts`: maximum extra bolts, in addition to the first bolt. A negative value disables the limit. Applies to ballistas placed after the change.
+- `StatOverrides`: ordered rules on the local player?s PoV stats, for example `ReservationEfficiencyPct<=0.2; DamageTakenPct>=-0.25; MaxHealthPct@Minion*0.5`. `<=` sets a ceiling, `>=` a floor and `*` a multiplier. The optional subject must be present in the query. Stat and subject names are case-sensitive PoV enum names. Rules for a stat run in the written order; the default is empty. Removing rules restores unmodified query results.
+
+Changes are reloaded from the server configuration and synchronized to clients. Invalid entries and unavailable PoV integration points are reported in the log. Some PoV mechanics may cache values when objects are created. Internal PoV changes can require a Levelbound update. Stat rules apply to queries of the player?s `Progress.Current.Stats` through `StatSet.Get` and `StatSet.Flat`; other stat sets and calculations that bypass those methods are outside their scope. When `Flat` calls `Get`, only the outer query is modified, using the stat requested by that query.
+
 ### Path of Valheiman options
 
 The `Level Display` settings show combat and crafting levels beside the Path of Valheiman panel. Visibility, offsets, and font size are local to each player.
+
+`[Hallvard Stock] ExcludedHallMaps` is a synchronized, comma-separated list of map prefab names or `*` wildcard patterns. By default it excludes the seven `PT_HallRoom_Armory_*` map prefabs (Forest, Swamp, Mountain, Plains, Mist, Ash and North). An empty list disables exclusions. Matching catalog weights are set to zero and restored when removed from the list. Existing shop stock is checked on purchase, and excluded maps cannot be placed on the map board. Existing inventory items are not removed. New offers and drops require the PoV catalog and the corresponding integration to be available.
 
 Hallvard prices, stock count, and restock days are configured in the `Hallvard Prices` and `Hallvard Stock` sections. These settings are synchronized from the server. Stock count applies when a new stock is generated; changing restock days can change the current stock period. The Deep North default price is 400 coins. Disable `EnableOverrides` to use PoV defaults.
 

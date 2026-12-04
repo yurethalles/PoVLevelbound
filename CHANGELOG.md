@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0
+
+- Add synchronized PoV node and tunable overrides and a cap for extra ballista bolts.
+- Add synchronized player stat ceilings, floors and multipliers, optionally filtered by subject.
+- Exclude configured Hall maps from loot and new Hallvard stock; prevent purchase and placement of excluded maps. The seven Armory maps are excluded by default.
+
 ## 1.1.4
 
 - Added the Staff of Bonds and Runic Staff of Bonds to the default Halls equipment-drop exceptions.
