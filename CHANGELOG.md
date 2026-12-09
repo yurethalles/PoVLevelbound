@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.2
+
+- Avoid reapplying node overrides when PoV class tree lookups call an already-loaded ClassTrees.Load.
+
+## 1.2.1
+- Defer PoV node updates and stat recalculation while the local player's PoV progress is still loading, without creating progress through `Progress.Current`.
+- Skip node updates if an allocated node is missing from the current PoV tree, and log deferred and applied updates.
+
 ## 1.2.0
 
 - Add synchronized PoV node and tunable overrides and a cap for extra ballista bolts.

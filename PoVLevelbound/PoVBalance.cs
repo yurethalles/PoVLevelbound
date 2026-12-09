@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -18,6 +18,40 @@ namespace PoVLevelbound
         // Retain the actual node instance so separately rebuilt trees cannot invalidate each other's originals.
         static readonly Dictionary<object, Dictionary<int, float>> originals = new Dictionary<object, Dictionary<int, float>>();
         static bool applying;
+        static bool nodesPending, statsRecomputePending, retryRunning;
+        static MethodInfo peekProgress;
+        static object CachedProgress()
+        {
+            if (Player.m_localPlayer == null || peekProgress == null) return null;
+            return peekProgress.Invoke(null, new object[] { Player.m_localPlayer });
+        }
+        static void RetryWhenReady()
+        {
+            if (retryRunning || plugin == null) return;
+            retryRunning = true;
+            plugin.StartCoroutine(WaitForProgress());
+        }
+        static IEnumerator WaitForProgress()
+        {
+            while (nodesPending || statsRecomputePending)
+            {
+                yield return null;
+                // Do not initialize PoV progress: Server Characters may still be loading player data.
+                if (Player.m_localPlayer == null || peekProgress == null) continue;
+                object cached;
+                try { cached = CachedProgress(); }
+                catch (Exception e) { Warn("Progress readiness check failed: " + e.Message); continue; }
+                if (cached == null) continue;
+                if (nodesPending) { nodesPending = false; ApplyNodes(); }
+                if (statsRecomputePending)
+                {
+                    statsRecomputePending = false;
+                    try { recompute?.Invoke(cached, null); }
+                    catch (Exception e) { Warn("Could not recompute stat rules: " + e.Message); }
+                }
+            }
+            retryRunning = false;
+        }
         static FieldInfo Field(Type type, string name) { return type == null ? null : AccessTools.Field(type, name); }
         static object Get(object obj, string name) { var f = obj == null ? null : Field(obj.GetType(), name); return f == null ? null : f.GetValue(obj); }
         static void Warn(string message) { plugin.Warn("[PoV Balance] " + message); }
@@ -44,6 +78,8 @@ namespace PoVLevelbound
             Patch(classes, "Load", "ClassesLoaded");
             Patch(tunables, "Of", "TunablePostfix");
             Patch(AccessTools.TypeByName("PassiveTree.Ballista"), "Take", "BallistaPostfix");
+            peekProgress = progress == null ? null : AccessTools.Method(progress, "Peek", new[] { typeof(Player) });
+            if (peekProgress == null) Warn("PoV progress readiness check unavailable; node updates with a player present will be deferred.");
             InstallStatOverrides();
             ParseTunables(); ApplyNodes(); ParseStats();
         }
@@ -58,12 +94,25 @@ namespace PoVLevelbound
                 var hm = new HarmonyMethod(postfix);
                 // Preserve the existing encounter-disabling postfix after our tunable override.
                 if (patch == "TunablePostfix") hm.priority = Priority.First;
-                harmony.Patch(target, postfix: hm);
+                // ClassTrees.Load is also called for ordinary lookups, even after it
+                // has already loaded. Only reapply after a real load or reload.
+                var prefix = patch == "ClassesLoaded" ? new HarmonyMethod(AccessTools.Method(typeof(PoVBalance), "ClassesLoading")) : null;
+                if (patch == "ClassesLoaded" && Field(classes, "loaded") == null)
+                { Warn("Class tree load state unavailable; class tree integration skipped."); return; }
+                harmony.Patch(target, prefix: prefix, postfix: hm);
             }
             catch (Exception e) { Warn("Could not patch " + method + ": " + e.Message); }
         }
         static void TreeRebuilt() { ForgetTree(false); ApplyNodes(); }
-        static void ClassesLoaded() { ForgetTree(true); ApplyNodes(); }
+        static void ClassesLoading(out bool __state)
+        {
+            __state = !(bool)Field(classes, "loaded").GetValue(null);
+        }
+        static void ClassesLoaded(bool __state)
+        {
+            if (!__state || !(bool)Field(classes, "loaded").GetValue(null)) return;
+            ForgetTree(true); ApplyNodes();
+        }
         static void ForgetTree(bool classTree)
         {
             // Remove only stale objects: current dictionaries contain newly constructed nodes.
@@ -138,7 +187,7 @@ namespace PoVLevelbound
         // Published as a complete immutable snapshot so hot-path readers never see a partial update.
         static volatile Dictionary<int, StatRule[]> statRules = new Dictionary<int, StatRule[]>();
         static Type statType, subjectType, subjectsType;
-        static MethodInfo subjectHas, currentGetter, recompute;
+        static MethodInfo subjectHas, recompute;
         static FieldInfo progressStats;
         static bool statIntegrationReady;
         static bool statErrorWarned;
@@ -159,12 +208,10 @@ namespace PoVLevelbound
                 get = AccessTools.Method(set, "Get", new[] { statType, subjectsType });
                 flat = AccessTools.Method(set, "Flat", new[] { statType, subjectsType });
                 subjectHas = AccessTools.Method(subjectsType, "Has", new[] { subjectType });
-                var current = AccessTools.Property(progress, "Current");
-                currentGetter = current == null ? null : current.GetGetMethod(true);
                 progressStats = Field(progress, "Stats");
                 recompute = AccessTools.Method(progress, "RecomputeStats", Type.EmptyTypes);
                 if (get == null || flat == null || get.ReturnType != typeof(float) || flat.ReturnType != typeof(float) ||
-                    subjectHas == null || currentGetter == null || progressStats == null || recompute == null)
+                    subjectHas == null || peekProgress == null || progressStats == null || recompute == null)
                     throw new InvalidOperationException("required methods or fields not found");
                 var patch = typeof(StatPatch<,>).MakeGenericType(statType, subjectsType);
                 harmony = new Harmony(Plugin.Guid + ".PoVBalance.StatOverrides");
@@ -224,8 +271,9 @@ namespace PoVLevelbound
                 foreach (var entry in pending) next.Add(entry.Key, entry.Value.ToArray());
                 statErrorWarned = false;
                 statRules = next;
-                var player = currentGetter.Invoke(null, null);
+                var player = CachedProgress();
                 if (player != null) recompute.Invoke(player, null);
+                else if (Player.m_localPlayer != null) { statsRecomputePending = true; RetryWhenReady(); }
             }
             catch (Exception e) { Warn("Could not apply stat rules: " + e.Message); }
         }
@@ -243,7 +291,7 @@ namespace PoVLevelbound
                 {
                     StatRule[] rules;
                     if (!statRules.TryGetValue(Convert.ToInt32(__0, CultureInfo.InvariantCulture), out rules)) return;
-                    object player = currentGetter.Invoke(null, null);
+                    object player = CachedProgress();
                     if (player == null || !ReferenceEquals(__instance, progressStats.GetValue(player))) return;
                     foreach (var rule in rules)
                     {
@@ -264,6 +312,16 @@ namespace PoVLevelbound
         static void ApplyNodes()
         {
             if (applying || tree == null || nodesConfig == null || (originals.Count == 0 && string.IsNullOrWhiteSpace(nodesConfig.Value))) return;
+            try
+            {
+                if (Player.m_localPlayer != null && CachedProgress() == null)
+                {
+                    if (!nodesPending) Warn("Node overrides deferred until PoV progress has finished loading.");
+                    nodesPending = true; RetryWhenReady(); return;
+                }
+            }
+            catch (Exception e) { Warn("Node overrides deferred: progress readiness check failed: " + e.Message); nodesPending = true; RetryWhenReady(); return; }
+            nodesPending = false;
             applying = true;
             try
             {
@@ -274,6 +332,20 @@ namespace PoVLevelbound
                 var treeNodesField = Field(tree, "Nodes");
                 var treeNodes = treeNodesField == null ? null : treeNodesField.GetValue(null) as IDictionary;
                 if (treeNodes == null || treeNodes.Count == 0) return; // RebuildTree postfix will retry.
+                var cached = CachedProgress();
+                if (cached != null)
+                {
+                    var allocated = Get(cached, "Allocated") as IEnumerable;
+                    if (allocated == null) { Warn("Node overrides skipped: allocated nodes are unavailable."); return; }
+                    int count = 0;
+                    foreach (var id in allocated)
+                    {
+                        count++;
+                        if (id is string && !treeNodes.Contains(id))
+                        { Warn("Node overrides skipped: an allocated node is missing from the PoV tree: " + id); return; }
+                    }
+                    UnityEngine.Debug.Log("[PoV Balance] Updating node overrides for a loaded player; allocated nodes: " + count);
+                }
                 // Work in unscaled base values before recording and snapshotting.
                 reapply.Invoke(null, new object[] { 1f });
                 foreach (var entry in originals)
@@ -309,8 +381,7 @@ namespace PoVLevelbound
                     if (!hit && warned.Add(entry.Key)) Warn("Mod not found: " + entry.Key);
                 }
                 snapshot.Invoke(null, null); refresh.Invoke(null, null);
-                var current = progress == null ? null : AccessTools.Property(progress, "Current");
-                var player = current == null ? null : current.GetValue(null, null);
+                var player = CachedProgress();
                 if (player != null) AccessTools.Method(progress, "RecomputeStats")?.Invoke(player, null);
             }
             catch (Exception e) { Warn("Could not apply node overrides: " + e); }
@@ -318,4 +389,3 @@ namespace PoVLevelbound
         }
     }
 }
-

@@ -74,6 +74,8 @@ These settings are synchronized from the server. Install the same Levelbound ver
 
 Changes are reloaded from the server configuration and synchronized to clients. Invalid entries and unavailable PoV integration points are reported in the log. Some PoV mechanics may cache values when objects are created. Internal PoV changes can require a Levelbound update. Stat rules apply to queries of the player?s `Progress.Current.Stats` through `StatSet.Get` and `StatSet.Flat`; other stat sets and calculations that bypass those methods are outside their scope. When `Flat` calls `Get`, only the outer query is modified, using the stat requested by that query.
 
+When a player exists but PoV progress is still loading, node updates and stat recalculation wait for the existing progress to become available. Node updates are skipped with a warning if the current tree does not contain an allocated node. After changing PoV or character-loading mods, verify this integration with backed-up characters before using it on a live server.
+
 ### Path of Valheiman options
 
 The `Level Display` settings show combat and crafting levels beside the Path of Valheiman panel. Visibility, offsets, and font size are local to each player.
